@@ -4,10 +4,17 @@ import requests
 from google import genai
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN")
-CANAL_ID = os.environ.get("CANAL_ID")
 LINK_PLANILHA = os.environ.get("LINK_PLANILHA")
 WEBHOOK_STATUS = os.environ.get("WEBHOOK_STATUS")
+
+# Credenciais WhatsApp (Green-API)
+WPP_ID = os.environ.get("WPP_ID")
+WPP_TOKEN = os.environ.get("WPP_TOKEN")
+WPP_GRUPO = os.environ.get("WPP_GRUPO")
+
+# Credenciais Página do Facebook (Graph API)
+FB_PAGE_ID = os.environ.get("FB_PAGE_ID")
+FB_ACCESS_TOKEN = os.environ.get("FB_ACCESS_TOKEN")
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 url_csv = LINK_PLANILHA.split("/edit")[0] + "/export?format=csv"
@@ -31,14 +38,14 @@ def rodar_automacao():
     img_url = str(item.get("imagem_url", "")).strip()
 
     prompt = f"""
-    Escreva uma chamada curta, viciante e com gatilho de urgência para um canal de achadinhos da Shopee no Telegram.
+    Escreva uma chamada curta, viciante e com gatilho de urgência para um grupo de achadinhos da Shopee.
     Produto: {produto}
     Preço promocional: {preco}
     Regras:
     - Máximo 4 linhas curtas e diretas.
     - Use 3 emojis chamativos (🔥, 😱, ⚡).
     - Não use asteriscos (**) nem hashtags (#).
-    - Termine mandando clicar no link abaixo antes que o cupom acabe.
+    - Termine chamando para clicar no link abaixo antes que o estoque acabe.
     """
 
     resposta = client.models.generate_content(
@@ -46,20 +53,34 @@ def rodar_automacao():
         contents=prompt
     )
     legenda = f"{resposta.text.strip()}\n\n🛒 Compre na Shopee: {link}"
+    postou_em_algum = False
 
-    if img_url.startswith("http"):
-        url_tg = f"https://telegram.org{TELEGRAM_TOKEN}/sendPhoto"
-        payload = {"chat_id": CANAL_ID, "photo": img_url, "caption": legenda}
-    else:
-        url_tg = f"https://telegram.org{TELEGRAM_TOKEN}/sendMessage"
-        payload = {"chat_id": CANAL_ID, "text": legenda}
+    # 1. Posta no Grupo do WhatsApp (se configurado)
+    if WPP_ID and WPP_TOKEN and WPP_GRUPO:
+        url_wpp = f"https://green-api.com{WPP_ID}/sendMessage/{WPP_TOKEN}"
+        r_wpp = requests.post(url_wpp, json={"chatId": WPP_GRUPO, "message": legenda})
+        print("WhatsApp Status:", r_wpp.status_code, r_wpp.text)
+        if r_wpp.status_code == 200:
+            postou_em_algum = True
 
-    r = requests.post(url_tg, json=payload)
-    print("Telegram Status:", r.status_code, r.text)
+    # 2. Posta na Página do Facebook (se configurado)
+    if FB_PAGE_ID and FB_ACCESS_TOKEN:
+        if img_url.startswith("http"):
+            url_fb = f"https://facebook.com{FB_PAGE_ID}/photos"
+            payload_fb = {"url": img_url, "caption": legenda, "access_token": FB_ACCESS_TOKEN}
+        else:
+            url_fb = f"https://facebook.com{FB_PAGE_ID}/feed"
+            payload_fb = {"message": legenda, "access_token": FB_ACCESS_TOKEN}
+        r_fb = requests.post(url_fb, data=payload_fb)
+        print("Facebook Status:", r_fb.status_code, r_fb.text)
+        if r_fb.status_code == 200:
+            postou_em_algum = True
 
-    if r.status_code == 200 and WEBHOOK_STATUS:
+    # Marca como "postado" na planilha se enviou com sucesso
+    if postou_em_algum and WEBHOOK_STATUS:
         requests.post(WEBHOOK_STATUS, json={"linha": linha_planilha})
         print(f"Linha {linha_planilha} marcada como postada!")
 
 if __name__ == "__main__":
     rodar_automacao()
+
