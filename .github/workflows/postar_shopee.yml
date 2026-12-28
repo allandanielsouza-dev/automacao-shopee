@@ -1,0 +1,23 @@
+name: Automacao Afiliado Shopee
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+jobs:
+  postar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CANAL_ID: ${{ secrets.CANAL_ID }}
+          LINK_PLANILHA: ${{ secrets.LINK_PLANILHA }}
+          WEBHOOK_STATUS: ${{ secrets.WEBHOOK_STATUS }}
+        run: python robo_shopee.py
