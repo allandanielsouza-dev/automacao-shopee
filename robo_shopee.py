@@ -17,7 +17,7 @@ FB_PAGE_ID = os.environ.get("FB_PAGE_ID")
 FB_ACCESS_TOKEN = os.environ.get("FB_ACCESS_TOKEN")
 
 client = genai.Client(api_key=GEMINI_API_KEY)
-url_csv = LINK_PLANILHA.split("/edit")[0] + "/export?format=csv"
+url_csv = "https://docs.google.com/spreadsheets/d/1Bb5NMZo8qZnIDeHMC4uRKEaMgmZen7hwehsGZ1zvq1w"/export?format=csv"
 
 def rodar_automacao():
     df = pd.read_csv(url_csv)
